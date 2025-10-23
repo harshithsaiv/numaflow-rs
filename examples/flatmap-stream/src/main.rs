@@ -26,14 +26,12 @@ impl mapstream::MapStreamer for Cat {
     }
 }
 
-
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
-    use tokio::sync::mpsc;
     use numaflow::mapstream::MapStreamRequest;
     use numaflow::mapstream::MapStreamer;
-
+    use tokio::sync::mpsc;
 
     fn create_request(value: Vec<u8>, keys: Vec<String>) -> MapStreamRequest {
         MapStreamRequest {
@@ -45,7 +43,7 @@ mod tests{
         }
     }
 
-    async fn collect_messages(mut rx:mpsc::Receiver<Message>) -> Vec<Message> {
+    async fn collect_messages(mut rx: mpsc::Receiver<Message>) -> Vec<Message> {
         let mut messages = Vec::new();
         while let Some(msg) = rx.recv().await {
             messages.push(msg);
@@ -54,49 +52,48 @@ mod tests{
     }
 
     #[tokio::test]
-    async fn  test_mapstream_single_value(){
+    async fn test_mapstream_single_value() {
         let cat = Cat;
-        let(tx,rx) = mpsc::channel(10);
-        let request = create_request(b"numaflow-rs".to_vec(),vec!["key1".to_string()]);
-        cat.map_stream(request,tx).await;
+        let (tx, rx) = mpsc::channel(10);
+        let request = create_request(b"numaflow-rs".to_vec(), vec!["key1".to_string()]);
+        cat.map_stream(request, tx).await;
 
         let message = collect_messages(rx).await;
-        assert_eq!(message.len(),1);
-        assert_eq!(message[0].value,b"numaflow-rs");
-        assert_eq!(message[0].keys,Some(vec!["key1".to_string()]));
+        assert_eq!(message.len(), 1);
+        assert_eq!(message[0].value, b"numaflow-rs");
+        assert_eq!(message[0].keys, Some(vec!["key1".to_string()]));
         assert_eq!(message[0].tags, Some(vec![]));
     }
 
     #[tokio::test]
-    async fn  test_mapstream_multiple_values(){
+    async fn test_mapstream_multiple_values() {
         let cat = Cat;
-        let(tx,rx) =  mpsc::channel(10);
-        let request = create_request(b"cat1,cat2,cat3".to_vec(),vec!["keyA".to_string()]);
-        cat.map_stream(request,tx).await;
+        let (tx, rx) = mpsc::channel(10);
+        let request = create_request(b"cat1,cat2,cat3".to_vec(), vec!["keyA".to_string()]);
+        cat.map_stream(request, tx).await;
 
         let messages = collect_messages(rx).await;
-        assert_eq!(messages.len(),3);
-        assert_eq!(messages[0].value,b"cat1");
-        assert_eq!(messages[1].value,b"cat2");
-        assert_eq!(messages[2].value,b"cat3");
-        for msg in &messages{
+        assert_eq!(messages.len(), 3);
+        assert_eq!(messages[0].value, b"cat1");
+        assert_eq!(messages[1].value, b"cat2");
+        assert_eq!(messages[2].value, b"cat3");
+        for msg in &messages {
             assert!(msg.keys == Some(vec!["keyA".to_string()]));
             assert!(msg.tags == Some(vec![]));
         }
     }
 
     #[tokio::test]
-    async fn test_mapstream_empty_value(){
+    async fn test_mapstream_empty_value() {
         let cat = Cat;
         let request = create_request(b"".to_vec(), vec!["key1".to_string()]);
-        let (tx,rx) = mpsc::channel(10);
+        let (tx, rx) = mpsc::channel(10);
 
-        cat.map_stream(request,tx).await;
+        cat.map_stream(request, tx).await;
         let messages = collect_messages(rx).await;
-        assert_eq!(messages.len(),1);
-        assert_eq!(messages[0].value,b"");
-        assert_eq!(messages[0].keys,Some(vec!["key1".to_string()]));
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].value, b"");
+        assert_eq!(messages[0].keys, Some(vec!["key1".to_string()]));
         assert_eq!(messages[0].tags, Some(vec![]));
     }
 }
-

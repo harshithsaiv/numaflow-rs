@@ -24,8 +24,8 @@ impl batchmap::BatchMapper for Cat {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::sync::mpsc;
     use numaflow::batchmap::BatchMapper;
+    use tokio::sync::mpsc;
 
     fn create_datum(id: &str, value: Vec<u8>, keys: Vec<String>) -> Datum {
         Datum {
@@ -43,10 +43,13 @@ mod tests {
         let cat = Cat;
         let (tx, rx) = mpsc::channel(10);
 
-        
-        let datum = create_datum("test-id-1", b"hello numaflow".to_vec(), vec!["key1".to_string()]);
+        let datum = create_datum(
+            "test-id-1",
+            b"hello numaflow".to_vec(),
+            vec!["key1".to_string()],
+        );
         tx.send(datum).await.unwrap();
-        drop(tx); 
+        drop(tx);
 
         let responses = cat.batchmap(rx).await;
 
@@ -82,10 +85,7 @@ mod tests {
                 response.message[0].value,
                 format!("message-{}", i).into_bytes()
             );
-            assert_eq!(
-                response.message[0].keys,
-                Some(vec![format!("key-{}", i)]),
-            );
+            assert_eq!(response.message[0].keys, Some(vec![format!("key-{}", i)]),);
         }
     }
 
@@ -117,7 +117,11 @@ mod tests {
         assert_eq!(responses.len(), 1);
         assert_eq!(
             responses[0].message[0].keys,
-            Some(vec!["key1".to_string(), "key2".to_string(), "key3".to_string()])
+            Some(vec![
+                "key1".to_string(),
+                "key2".to_string(),
+                "key3".to_string()
+            ])
         );
     }
 
@@ -185,9 +189,7 @@ mod tests {
         let responses = cat.batchmap(rx).await;
 
         assert_eq!(responses.len(), 1);
-        assert_eq!(
-            responses[0].message[0].value, binary_data
-        );
+        assert_eq!(responses[0].message[0].value, binary_data);
     }
 
     #[tokio::test]
@@ -208,9 +210,7 @@ mod tests {
         let responses = cat.batchmap(rx).await;
 
         assert_eq!(responses.len(), 1);
-        assert_eq!(
-            responses[0].message[0].keys, Some(special_keys)
-        );
+        assert_eq!(responses[0].message[0].keys, Some(special_keys));
     }
 
     #[tokio::test]
@@ -218,7 +218,6 @@ mod tests {
         let cat = Cat;
         let (tx, rx) = mpsc::channel(10);
 
-        
         let ids = vec!["third", "first", "second", "fifth", "fourth"];
         for id in &ids {
             let datum = create_datum(id, b"test".to_vec(), vec!["key".to_string()]);
@@ -230,9 +229,7 @@ mod tests {
 
         assert_eq!(responses.len(), 5);
         for (i, response) in responses.iter().enumerate() {
-            assert_eq!(
-                response.id, ids[i]
-            );
+            assert_eq!(response.id, ids[i]);
         }
     }
 }

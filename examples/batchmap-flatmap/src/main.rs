@@ -32,10 +32,10 @@ impl batchmap::BatchMapper for Flatmap {
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
-    use tokio::sync::mpsc;
     use numaflow::batchmap::BatchMapper;
+    use tokio::sync::mpsc;
 
     fn create_datum(id: &str, value: Vec<u8>, keys: Vec<String>) -> Datum {
         Datum {
@@ -49,13 +49,36 @@ mod tests{
     }
 
     #[tokio::test]
+    async fn test_flatmap_single_message() {
+        let flatmap = Flatmap;
+        let (tx, rx) = mpsc::channel(10);
+
+        // Single value without comma
+        let datum = create_datum("test-id-1", b"hello".to_vec(), vec!["key1".to_string()]);
+        tx.send(datum).await.unwrap();
+        drop(tx);
+
+        let responses = flatmap.batchmap(rx).await;
+
+        assert_eq!(responses.len(), 1);
+        assert_eq!(responses[0].id, "test-id-1");
+        assert_eq!(responses[0].message.len(), 1);
+        assert_eq!(responses[0].message[0].value, b"hello");
+        assert_eq!(responses[0].message[0].keys, Some(vec!["key1".to_string()]));
+    }
+
+    #[tokio::test]
     async fn test_flatmap_multiple_messages() {
         let flatmap = Flatmap;
         let (tx, rx) = mpsc::channel(10);
 
-        let datum = create_datum("test-id-1", b"part1,part2,part3".to_vec(), vec!["keyA".to_string()]);
+        let datum = create_datum(
+            "test-id-1",
+            b"part1,part2,part3".to_vec(),
+            vec!["keyA".to_string()],
+        );
         tx.send(datum).await.unwrap();
-        drop(tx); 
+        drop(tx);
 
         let responses = flatmap.batchmap(rx).await;
 
@@ -65,6 +88,23 @@ mod tests{
         assert_eq!(responses[0].message[0].value, b"part1");
         assert_eq!(responses[0].message[1].value, b"part2");
         assert_eq!(responses[0].message[2].value, b"part3");
-        assert_eq!(responses[0].message[0].keys, Some(vec!["keyA".to_string()]));
+
+        // Verify all messages have the same keys
+        for msg in &responses[0].message {
+            assert_eq!(msg.keys, Some(vec!["keyA".to_string()]));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_flatmap_empty_input() {
+        let flatmap = Flatmap;
+        let (tx, rx) = mpsc::channel(10);
+        drop(tx);
+        let responses = flatmap.batchmap(rx).await;
+        assert_eq!(
+            responses.len(),
+            0,
+            "Should have no responses for empty input"
+        );
     }
 }
