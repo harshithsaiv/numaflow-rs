@@ -30,3 +30,41 @@ impl batchmap::BatchMapper for Flatmap {
         responses
     }
 }
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    use tokio::sync::mpsc;
+    use numaflow::batchmap::BatchMapper;
+
+    fn create_datum(id: &str, value: Vec<u8>, keys: Vec<String>) -> Datum {
+        Datum {
+            id: id.to_string(),
+            keys,
+            value,
+            watermark: std::time::SystemTime::now().into(),
+            event_time: std::time::SystemTime::now().into(),
+            headers: Default::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_flatmap_multiple_messages() {
+        let flatmap = Flatmap;
+        let (tx, rx) = mpsc::channel(10);
+
+        let datum = create_datum("test-id-1", b"part1,part2,part3".to_vec(), vec!["keyA".to_string()]);
+        tx.send(datum).await.unwrap();
+        drop(tx); 
+
+        let responses = flatmap.batchmap(rx).await;
+
+        assert_eq!(responses.len(), 1);
+        assert_eq!(responses[0].id, "test-id-1");
+        assert_eq!(responses[0].message.len(), 3);
+        assert_eq!(responses[0].message[0].value, b"part1");
+        assert_eq!(responses[0].message[1].value, b"part2");
+        assert_eq!(responses[0].message[2].value, b"part3");
+        assert_eq!(responses[0].message[0].keys, Some(vec!["keyA".to_string()]));
+    }
+}
